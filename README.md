@@ -137,55 +137,23 @@ long_keys = ["a0", "a0VVVVVV", "a0VVVVVk", "a1"]
 {:ok, keys} = LexSortKey.rebalance_range(keys, 1..3)
 ```
 
-## Example: Todo List
-
-```elixir
-defmodule TodoList do
-  def new(items) do
-    keys = LexSortKey.n_first(length(items))
-    Enum.zip(keys, items)
-  end
-
-  def insert_after(list, after_key, item) do
-    # Find the next key (or nil if at end)
-    sorted = Enum.sort_by(list, &elem(&1, 0))
-    idx = Enum.find_index(sorted, fn {k, _} -> k == after_key end)
-
-    next_key = case Enum.at(sorted, idx + 1) do
-      {k, _} -> k
-      nil -> nil
-    end
-
-    {:ok, new_key} = if next_key do
-      LexSortKey.between(after_key, next_key)
-    else
-      LexSortKey.key_after(after_key)
-    end
-
-    [{new_key, item} | list]
-  end
-
-  def sorted(list) do
-    list
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.map(&elem(&1, 1))
-  end
-end
-
-# Usage
-list = TodoList.new(["Buy groceries", "Walk dog"])
-# => [{"a0", "Buy groceries"}, {"a1", "Walk dog"}]
-
-list = TodoList.insert_after(list, "a0", "Call mom")
-TodoList.sorted(list)
-# => ["Buy groceries", "Call mom", "Walk dog"]
-```
-
 ## Performance Considerations
 
-- **Sequential insertions**: Keys grow logarithmically. After 1000 sequential inserts, max key length is ~169 characters.
+- **Sequential insertions best case**: Inserting on first or last position keeps the keys sweet and short. 1M keys is 5 chars and takes few usec per key to generate.
+- **Sequential insertions worst case**: But in worst case scenario keys can grow logarithmically. After 1000 sequential inserts on a second position, max key length is ~169 characters.
 - **Distributed insertions**: Using `n_between_distributed/3` keeps keys much shorter (~4 characters for 1000 keys).
 - **Rebalancing**: Call `rebalance/1` periodically to reset key lengths to optimal (~2-3 characters).
+
+```elixir
+iex()> Enum.reduce(1..1000, nil, fn _, acc -> LexSortKey.key_before(acc) |> elem(1)  end) |> IO.puts
+Ykt
+iex()> Enum.reduce(1..1000, nil, fn _, acc -> LexSortKey.key_after(acc) |> elem(1)  end) |> IO.puts
+bF7
+iex()> Enum.reduce(1..1000, nil, fn _, acc -> LexSortKey.between("a0", acc) |> elem(1)  end) |> IO.puts
+a000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003
+:timer.tc(fn -> Enum.reduce(1..1000000, nil, fn _, acc -> LexSortKey.key_after(acc) |> elem(1)  end) end)
+{3345962, "d3B81"}
+```
 
 ## License
 

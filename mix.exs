@@ -2,13 +2,13 @@ defmodule LexSortKey.MixProject do
   use Mix.Project
 
   @version "0.1.0"
-  @source_url "https://github.com/YOUR_USERNAME/lex_sort_key"
+  @source_url "https://github.com/dkuku/lex_sort_key"
 
   def project do
     [
       app: :lex_sort_key,
       version: @version,
-      elixir: "~> 1.12",
+      elixir: "~> 1.16",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       description: description(),
